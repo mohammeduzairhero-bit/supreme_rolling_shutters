@@ -913,15 +913,17 @@ function translatePage(lang) {
         'தொடக்கம் 2003 · ராஜபாளையம் & மதுரை & பெங்களூர் · தென்னிந்தியா முழுவதும் விநியோகம்'
     );
     setHtml('.hero-h1',
-        `<div>SUPREME</div><div class="outline">ROLLING</div><div>SHUTTERS</div>`,
-        `<div>சுப்ரீம்</div><div class="outline">ரோலிங்</div><div>ஷட்டர்கள்</div>`
+        `<div>BUILT TO</div><div class="outline">PROTECT.</div><div>MADE TO</div><div>IMPRESS.</div>`,
+        `<div>பாதுகாப்பு</div><div class="outline">உறுதி.</div><div>அழகின்</div><div>அடையாளம்.</div>`
     );
     setText('.hero-sub',
         'Premium motorized & manual rolling shutters — engineered for strength, installed for life. Headquartered in Rajapalayam with a branch in Madurai and Bangalore, distributing all across south india.',
         'பிரீமியம் மோட்டார் மற்றும் மேனுவல் ரோலிங் ஷட்டர்கள் — வலிமைக்காக வடிவமைக்கப்பட்டு, வாழ்நாள் முழுவதும் நிறுவப்பட்டது. ராஜபாளையத்தில் தலைமையகம் மற்றும் மதுரை மற்றும் பெங்களூரில் கிளை, தென்னிந்தியா முழுவதும் விநியோகம்.'
     );
-    setHtml('.hero-cta-row .btn-primary', 'Get a Free Quote <i class="fas fa-arrow-right"></i>', 'இலவச மேற்கோள் பெறுக <i class="fas fa-arrow-right"></i>');
-    setText('.hero-cta-row .btn-outline', 'View Products', 'தயாரிப்புகளைக் காண்க');
+    setHtml('.hero-cta-row .btn-primary', 'Design your shutter <i class="fas fa-arrow-up-right-from-square"></i>', 'உங்கள் ஷட்டரை வடிவமைக்கவும் <i class="fas fa-arrow-up-right-from-square"></i>');
+    setHtml('.hero-cta-row .btn-outline', 'Explore the live studio <i class="fas fa-arrow-down"></i>', 'நேரடி வடிவமைப்பு ஸ்டுடியோ <i class="fas fa-arrow-down"></i>');
+    setText('.hero-eyebrow span:nth-child(2)', 'ENGINEERED IN SOUTH INDIA', 'தென்னிந்தியாவில் உருவாக்கப்பட்டது');
+    setText('.hero-proofline', 'IN-HOUSE FABRICATION · NO SUBCONTRACTING · 5-YEAR WARRANTY', 'சொந்த தயாரிப்பு · துணை ஒப்பந்தம் இல்லை · 5 ஆண்டு உத்தரவாதம்');
 
     const heroStatLabels = document.querySelectorAll('.hero-stat-label');
     const heroStatTexts = isTa ? ['செயலில் உள்ள ஆண்டுகள்', 'நிறுவல்கள்', 'வருட உத்தரவாதம்'] : ['Years Active', 'Installations', 'Year Warranty'];
