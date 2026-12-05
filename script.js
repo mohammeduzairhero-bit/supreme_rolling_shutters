@@ -488,50 +488,50 @@ if (typeof gsap !== 'undefined' && typeof ScrollTrigger !== 'undefined') {
 })();
 
 function updateShutter(type, label, element) {
-    const imgEl = document.getElementById('main-shutter-img');
+    const stage = document.getElementById('main-shutter-img');
     const badge = document.getElementById('type-badge');
-    if (!imgEl || !badge) return;
+    if (!stage || !badge) return;
+
     const isTa = (store.get('supreme-lang') === 'ta');
+    const labels = {
+        manual: isTa ? 'மேனுவல் புஷ்' : 'MANUAL PUSH',
+        gear: isTa ? 'கியர் பாக்ஸ்' : 'GEAR BOX',
+        motor: isTa ? 'மின்சார மோட்டார்' : 'ELECTRIC MOTOR'
+    };
+    stage.dataset.mechanism = type;
+    badge.textContent = labels[type] || label || 'SUPREME SHUTTER';
+    stage.classList.remove('is-opening', 'is-closing');
+    stage.classList.add('is-auto');
+    const motionLabel = document.getElementById('shutter-motion-label');
+    if (motionLabel) motionLabel.textContent = isTa ? 'தானியங்கி காட்சி' : 'AUTO DEMONSTRATION';
 
-    let activeLabel = label;
-    if (isTa) {
-        if (type === 'manual') activeLabel = 'மேனுவல் முறை';
-        if (type === 'gear') activeLabel = 'கியர் அமைப்பு';
-        if (type === 'motor') activeLabel = 'மின்சார மோட்டார்';
-    }
+    document.querySelectorAll('.config-btn').forEach(btn => {
+        btn.classList.toggle('active', btn === element);
+        if (btn === element) btn.setAttribute('aria-pressed', 'true');
+        else btn.setAttribute('aria-pressed', 'false');
+    });
 
-    if (typeof gsap !== 'undefined') {
-        gsap.to(imgEl, {
-            opacity: 0, duration: 0.2, onComplete: () => {
-                if (type === 'manual') imgEl.src = 'manual-shutter.png';
-                if (type === 'gear') imgEl.src = 'gear-shutter.png';
-                if (type === 'motor') imgEl.src = 'motor-shutter.png';
-                badge.innerText = activeLabel;
-                gsap.to(imgEl, { opacity: 1, duration: 0.4 });
-            }
-        });
-    } else {
-        imgEl.style.opacity = '0';
-        setTimeout(() => {
-            if (type === 'manual') imgEl.src = 'manual-shutter.png';
-            if (type === 'gear') imgEl.src = 'gear-shutter.png';
-            if (type === 'motor') imgEl.src = 'motor-shutter.png';
-            badge.innerText = activeLabel;
-            imgEl.style.opacity = '1';
-        }, 200);
-    }
-    document.querySelectorAll('.config-btn').forEach(btn => btn.classList.remove('active'));
-    if (element) element.classList.add('active');
+    document.querySelectorAll('.swatch').forEach((swatch, index) => {
+        swatch.classList.toggle('active', index === 0);
+    });
 }
 
 function applyTint(degrees) {
-    const imgEl = document.getElementById('main-shutter-img');
-    if (!imgEl) return;
-    if (typeof gsap !== 'undefined') {
-        gsap.to(imgEl, { filter: `hue-rotate(${degrees}deg) saturate(0.8)`, duration: 0.5 });
-    } else {
-        imgEl.style.filter = `hue-rotate(${degrees}deg) saturate(0.8)`;
-    }
+    const stage = document.getElementById('main-shutter-img');
+    if (!stage) return;
+    const tintMap = {
+        0: { color: '#aeb3b5', name: 'SILVER' },
+        190: { color: '#155a91', name: 'OCEAN BLUE' },
+        340: { color: '#8d1e2b', name: 'OXIDE RED' }
+    };
+    const tint = tintMap[degrees] || tintMap[0];
+    stage.style.setProperty('--shutter-tint', tint.color);
+    stage.dataset.tint = tint.name;
+    document.querySelectorAll('.swatch').forEach(swatch => {
+        const active = Number(swatch.getAttribute('onclick')?.match(/applyTint\((\d+)\)/)?.[1]) === Number(degrees);
+        swatch.classList.toggle('active', active);
+        swatch.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
 }
 
 // Puter AI Shutter Concept Generator

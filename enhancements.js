@@ -219,3 +219,60 @@ function __initPolish() {
     document.querySelectorAll('.trust-item,.warranty-icon-item,.ba-caption,.cmp-outer,.branch-card,.contact-row,.config-controls').forEach(el => { el.classList.add('rv'); io.observe(el) });
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', __initPolish); else __initPolish();
+
+
+/* ── SUPREME SHUTTER MOTION SYSTEM ─────────────────────────────────────
+   Self-contained controls for the image-free configurator demonstration.
+   The shutter is drawn in inline SVG and animated with CSS transforms.
+*/
+(function initSupremeShutterMotion() {
+    function boot() {
+        const stage = document.getElementById('main-shutter-img');
+        if (!stage || stage.dataset.motionReady === '1') return;
+        stage.dataset.motionReady = '1';
+
+        const curtain = stage.querySelector('.shutter-curtain');
+        const label = document.getElementById('shutter-motion-label');
+        const buttons = stage.querySelectorAll('[data-motion]');
+        if (!curtain) return;
+
+        function setMotion(mode) {
+            stage.classList.remove('is-auto', 'is-opening', 'is-closing', 'is-open', 'is-closed');
+            buttons.forEach(btn => {
+                const active = btn.dataset.motion === mode;
+                btn.classList.toggle('active', active);
+                btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+            });
+
+            if (mode === 'open') {
+                stage.classList.add('is-open');
+                if (label) label.textContent = 'SHUTTER OPEN';
+            } else if (mode === 'close') {
+                stage.classList.add('is-closed');
+                if (label) label.textContent = 'SHUTTER CLOSED';
+            } else {
+                stage.classList.add('is-auto');
+                if (label) label.textContent = 'AUTO DEMONSTRATION';
+            }
+        }
+
+        buttons.forEach(btn => btn.addEventListener('click', () => setMotion(btn.dataset.motion)));
+        stage.dataset.mechanism = 'manual';
+        stage.style.setProperty('--shutter-tint', '#aeb3b5');
+        setMotion('auto');
+
+        // Keep keyboard interaction available for the demo controls.
+        buttons.forEach(btn => btn.addEventListener('keydown', event => {
+            if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                btn.click();
+            }
+        }));
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', boot, { once: true });
+    } else {
+        boot();
+    }
+})();
