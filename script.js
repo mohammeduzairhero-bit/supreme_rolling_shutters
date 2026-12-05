@@ -1,7 +1,42 @@
+/* ── Safe storage (localStorage can throw in private mode / when blocked) ── */
+const store = {
+    get(k, d = null) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch (e) { } }
+};
+
 if (!window.gsap) {
-    const chain = { to() { return this; }, from() { return this; }, fromTo() { return this; }, set() { return this; }, add() { return this; }, call() { return this; }, play() { return this; }, pause() { return this; }, reverse() { return this; }, kill() { return this; }, eventCallback() { return this; }, progress() { return this; } };
+    // Fallback stub: applies the end state immediately and fires onComplete so the page never gets stuck.
+    const apply = (t, v) => {
+        if (!t || !v) return;
+        const els = typeof t === 'string' ? Array.from(document.querySelectorAll(t)) : (t.length !== undefined && !t.nodeType ? Array.from(t) : [t]);
+        els.forEach(e => {
+            if (!e || !e.style) return;
+            if ('opacity' in v) e.style.opacity = v.opacity;
+            if ('x' in v || 'y' in v) e.style.transform = '';
+            if (typeof v.yPercent === 'number' && v.yPercent <= -100) e.style.display = 'none';
+            if ('filter' in v) e.style.filter = v.filter;
+            if ('width' in v) e.style.width = v.width;
+        });
+        if (typeof v.onComplete === 'function') setTimeout(v.onComplete, 0);
+    };
+    const chain = {
+        to(t, v) { apply(t, v); return this; },
+        from() { return this; },
+        fromTo(t, f, v) { apply(t, v); return this; },
+        set(t, v) { apply(t, v); return this; },
+        add() { return this; }, call() { return this; }, play() { return this; }, pause() { return this; },
+        reverse() { return this; }, kill() { return this; }, eventCallback() { return this; }, progress() { return this; }
+    };
     window.ScrollTrigger = window.ScrollTrigger || { refresh() { }, create() { return { kill() { } } } };
-    window.gsap = { registerPlugin() { }, timeline() { return Object.create(chain) }, to() { return Object.create(chain) }, from() { return Object.create(chain) }, fromTo() { return Object.create(chain) }, set() { }, utils: { toArray(v) { return typeof v === "string" ? Array.from(document.querySelectorAll(v)) : Array.from(v || []) } } };
+    window.gsap = {
+        registerPlugin() { },
+        timeline() { return Object.create(chain) },
+        to(t, v) { apply(t, v); return Object.create(chain) },
+        from() { return Object.create(chain) },
+        fromTo(t, f, v) { apply(t, v); return Object.create(chain) },
+        set(t, v) { apply(t, v); },
+        utils: { toArray(v) { return typeof v === "string" ? Array.from(document.querySelectorAll(v)) : Array.from(v || []) } }
+    };
 }
 if (!window.ScrollTrigger) window.ScrollTrigger = { refresh() { }, create() { return { kill() { } } } };
 gsap.registerPlugin(ScrollTrigger);
@@ -11,6 +46,7 @@ gsap.registerPlugin(ScrollTrigger);
     let pct = 0;
     const fill = document.getElementById('plFill');
     const pctEl = document.getElementById('plPct');
+    if (!fill || !pctEl) return;
     const interval = setInterval(() => {
         pct += Math.random() * 18;
         if (pct >= 100) {
@@ -22,7 +58,8 @@ gsap.registerPlugin(ScrollTrigger);
                 gsap.to('#preloader', {
                     yPercent: -100, duration: 0.9, ease: 'power3.inOut',
                     onComplete: () => {
-                        document.getElementById('preloader').style.display = 'none';
+                        const pl = document.getElementById('preloader');
+                        if (pl) pl.style.display = 'none';
                         initHeroAnim();
                     }
                 });
@@ -37,12 +74,15 @@ gsap.registerPlugin(ScrollTrigger);
 /* ── Cursor ── */
 const cursor = document.getElementById('cursor');
 const ring = document.getElementById('cursor-ring');
+const hasFinePointer = window.matchMedia ? window.matchMedia('(pointer:fine)').matches : true;
 let mx = 0, my = 0, rx = 0, ry = 0;
-document.addEventListener('mousemove', e => { mx = e.clientX; my = e.clientY; });
+document.addEventListener('mousemove', e => { mx = e.clientX; my = e.clientY; }, { passive: true });
 (function animCursor() {
-    rx += (mx - rx) * 0.15; ry += (my - ry) * 0.15;
-    cursor.style.left = mx + 'px'; cursor.style.top = my + 'px';
-    ring.style.left = rx + 'px'; ring.style.top = ry + 'px';
+    if (cursor && ring && hasFinePointer && !document.hidden) {
+        rx += (mx - rx) * 0.15; ry += (my - ry) * 0.15;
+        cursor.style.left = mx + 'px'; cursor.style.top = my + 'px';
+        ring.style.left = rx + 'px'; ring.style.top = ry + 'px';
+    }
     requestAnimationFrame(animCursor);
 })();
 
@@ -55,11 +95,13 @@ function bindCursorHover() {
     });
 }
 function handleMouseEnter() {
+    if (!cursor || !ring) return;
     cursor.style.width = '18px'; cursor.style.height = '18px';
     ring.style.width = '54px'; ring.style.height = '54px';
     ring.style.borderColor = 'rgba(232,0,15,0.8)';
 }
 function handleMouseLeave() {
+    if (!cursor || !ring) return;
     cursor.style.width = '12px'; cursor.style.height = '12px';
     ring.style.width = '38px'; ring.style.height = '38px';
     ring.style.borderColor = 'rgba(232,0,15,0.5)';
@@ -68,12 +110,21 @@ bindCursorHover();
 
 /* ── Nav scroll ── */
 const navbar = document.getElementById('navbar');
+let scrollTicking = false;
 window.addEventListener('scroll', () => {
-    navbar.classList.toggle('scrolled', window.scrollY > 60);
-    const winScroll = document.documentElement.scrollTop;
-    const height = document.documentElement.scrollHeight - document.documentElement.clientHeight;
-    document.getElementById("progress").style.width = (winScroll / height) * 100 + "%";
-});
+    if (scrollTicking) return;
+    scrollTicking = true;
+    requestAnimationFrame(() => {
+        if (navbar) navbar.classList.toggle('scrolled', window.scrollY > 60);
+        const winScroll = document.documentElement.scrollTop;
+        const height = document.documentElement.scrollHeight - document.documentElement.clientHeight;
+        const prog = document.getElementById("progress");
+        if (prog) prog.style.width = (height > 0 ? (winScroll / height) * 100 : 0) + "%";
+        const btt = document.getElementById('btt-btn');
+        if (btt) btt.classList.toggle('show', window.scrollY > 500);
+        scrollTicking = false;
+    });
+}, { passive: true });
 
 /* ── Hero Animation ── */
 function initHeroAnim() {
@@ -139,9 +190,9 @@ ScrollTrigger.create({
     once: true,
     onEnter: () => {
         document.querySelectorAll('.showcase-counter').forEach(el => {
-            const target = parseInt(el.dataset.target);
+            const target = parseInt(el.dataset.target) || 0;
             let current = 0;
-            const step = Math.ceil(target / 80);
+            const step = Math.max(1, Math.ceil(target / 80));
             const timer = setInterval(() => {
                 current = Math.min(current + step, target);
                 el.textContent = current.toLocaleString();
@@ -153,9 +204,9 @@ ScrollTrigger.create({
 
 function animateCounters() {
     document.querySelectorAll('.counter-num').forEach(el => {
-        const target = parseInt(el.dataset.target);
+        const target = parseInt(el.dataset.target) || 0;
         let current = 0;
-        const step = Math.ceil(target / 60);
+        const step = Math.max(1, Math.ceil(target / 60));
         const timer = setInterval(() => {
             current = Math.min(current + step, target);
             el.textContent = current.toLocaleString();
@@ -170,9 +221,9 @@ ScrollTrigger.create({
     once: true,
     onEnter: () => {
         document.querySelectorAll('#service-area .counter-num').forEach(el => {
-            const target = parseInt(el.dataset.target);
+            const target = parseInt(el.dataset.target) || 0;
             let current = 0;
-            const step = Math.ceil(target / 60);
+            const step = Math.max(1, Math.ceil(target / 60));
             const timer = setInterval(() => {
                 current = Math.min(current + step, target);
                 el.textContent = current.toLocaleString();
@@ -213,6 +264,7 @@ function handleFormSubmit(event) {
     event.preventDefault();
     const formData = new FormData(event.target);
     const data = Object.fromEntries(formData);
+    ['name', 'phone', 'size', 'location', 'details'].forEach(k => { if (typeof data[k] === 'string') data[k] = data[k].trim(); });
 
     const message = ` New Shutter Inquiry \n\n` +
         ` *Name:* ${data.name}\n` +
@@ -226,7 +278,7 @@ function handleFormSubmit(event) {
     window.open(whatsappUrl, '_blank');
 
     const submitBtn = event.target.querySelector('.form-submit');
-    const isTa = (localStorage.getItem('supreme-lang') === 'ta');
+    const isTa = (store.get('supreme-lang') === 'ta');
     submitBtn.innerHTML = isTa ? '<i class="fas fa-check"></i> விசாரணை அனுப்பப்பட்டது — நாங்கள் அழைப்போம்!' : '<i class="fas fa-check"></i> Inquiry Sent — We\'ll Call You!';
     submitBtn.style.background = '#28a745';
     submitBtn.disabled = true;
@@ -273,9 +325,11 @@ const OP_LABELS = { manual: 'Manual (Push)', gear: 'Gear Operated', motor: 'Moto
 const OP_LABELS_TA = { manual: 'மேனுவல் புஷ் (Normal)', gear: 'கியர் இயக்கப்பட்டது', motor: 'தானியங்கி மோட்டார்' };
 
 function calcPopulateMat() {
-    const op = document.getElementById('c-op').value;
+    const opEl = document.getElementById('c-op');
     const sel = document.getElementById('c-mat');
-    const isTa = (localStorage.getItem('supreme-lang') === 'ta');
+    if (!opEl || !sel) return;
+    const op = opEl.value;
+    const isTa = (store.get('supreme-lang') === 'ta');
     sel.innerHTML = `<option value="">${isTa ? 'வகையைத் தேர்ந்தெடுக்கவும்…' : 'Select type…'}</option>`;
     if (!op) return;
     const prices = PRICES[op];
@@ -301,7 +355,7 @@ function calcRun() {
     const w = parseFloat(document.getElementById('c-w').value);
     const h = parseFloat(document.getElementById('c-h').value);
     const err = document.getElementById('c-err');
-    const isTa = (localStorage.getItem('supreme-lang') === 'ta');
+    const isTa = (store.get('supreme-lang') === 'ta');
 
     if (!op || !rate || !w || !h || w <= 0 || h <= 0) { err.classList.add('show'); return; }
     err.classList.remove('show');
@@ -326,14 +380,13 @@ function calcRun() {
     res.classList.remove('show'); void res.offsetWidth; res.classList.add('show');
 }
 
-document.querySelectorAll('#c-w,#c-h').forEach(el => el.addEventListener('keydown', e => { if (e.key === 'Enter') calcRun(); }));
+// Uses window.calcRun so the recommendations wrapper (defined below) also runs on Enter
+document.querySelectorAll('#c-w,#c-h').forEach(el => el.addEventListener('keydown', e => { if (e.key === 'Enter') window.calcRun(); }));
 
 /* ── Extras setup ── */
-const _btt = document.getElementById('btt-btn');
-window.addEventListener('scroll', () => _btt.classList.toggle('show', scrollY > 500), { passive: true });
-
 (function () {
     const N = 10, trails = [];
+    if (!hasFinePointer) return;
     for (let i = 0; i < N; i++) {
         const d = document.createElement('div');
         d.className = 'cur-trail';
@@ -345,13 +398,15 @@ window.addEventListener('scroll', () => _btt.classList.toggle('show', scrollY > 
     let mx = 0, my = 0;
     document.addEventListener('mousemove', e => { mx = e.clientX; my = e.clientY; }, { passive: true });
     (function loop() {
-        trails.forEach((t, i) => {
-            const src = i === 0 ? { x: mx, y: my } : trails[i - 1];
-            t.x += (src.x - t.x) * 0.32;
-            t.y += (src.y - t.y) * 0.32;
-            t.el.style.left = t.x + 'px';
-            t.el.style.top = t.y + 'px';
-        });
+        if (!document.hidden) {
+            trails.forEach((t, i) => {
+                const src = i === 0 ? { x: mx, y: my } : trails[i - 1];
+                t.x += (src.x - t.x) * 0.32;
+                t.y += (src.y - t.y) * 0.32;
+                t.el.style.left = t.x + 'px';
+                t.el.style.top = t.y + 'px';
+            });
+        }
         requestAnimationFrame(loop);
     })();
 })();
@@ -435,7 +490,8 @@ if (typeof gsap !== 'undefined' && typeof ScrollTrigger !== 'undefined') {
 function updateShutter(type, label, element) {
     const imgEl = document.getElementById('main-shutter-img');
     const badge = document.getElementById('type-badge');
-    const isTa = (localStorage.getItem('supreme-lang') === 'ta');
+    if (!imgEl || !badge) return;
+    const isTa = (store.get('supreme-lang') === 'ta');
 
     let activeLabel = label;
     if (isTa) {
@@ -465,11 +521,12 @@ function updateShutter(type, label, element) {
         }, 200);
     }
     document.querySelectorAll('.config-btn').forEach(btn => btn.classList.remove('active'));
-    element.classList.add('active');
+    if (element) element.classList.add('active');
 }
 
 function applyTint(degrees) {
     const imgEl = document.getElementById('main-shutter-img');
+    if (!imgEl) return;
     if (typeof gsap !== 'undefined') {
         gsap.to(imgEl, { filter: `hue-rotate(${degrees}deg) saturate(0.8)`, duration: 0.5 });
     } else {
@@ -478,12 +535,12 @@ function applyTint(degrees) {
 }
 
 // Puter AI Shutter Concept Generator
-// To use your own Puter account for all visitors, set your Puter Auth Token here.
-// (You can copy your token from puter.com console by typing `puter.authToken`)
-// Puter AI Shutter Concept Generator
-const PUTER_AUTH_TOKEN = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6InYyIn0.eyJ0IjoidCIsInYiOiIyIiwidG9rZW5fdWlkIjoiNTY4MDE3NmYtNGM1MS00MGM1LWE0NzgtZTViNzFhYzJjNzQwIiwidXUiOiJhK0FHSVlxelFxU3NLSC9hZUZmRkdBPT0iLCJzdSI6IjZvbVkzdUhuU0IrajUyUVpSNXpVS2c9PSIsImFpIjoiYStBR0lZcXpRcVNzS0gvYWVGZkZHQT09IiwiZnVsbF9hY2Nlc3MiOnRydWUsImlhdCI6MTc5MzU0MzE2OX0.pJdgJz8wA_p1k5K8fpNRbHWGGGOOv3g3FHLzK4V9oOI';
+// SECURITY: API keys must NOT live in client-side code. The old Puter token and DeepAI key
+// that were here were publicly visible and must be rotated. Leave these empty (visitors will
+// sign in to Puter themselves) or route requests through your own server-side proxy.
+const PUTER_AUTH_TOKEN = '';
 
-if (typeof puter !== 'undefined') {
+if (typeof puter !== 'undefined' && PUTER_AUTH_TOKEN) {
     puter.authToken = PUTER_AUTH_TOKEN;
 }
 
@@ -563,7 +620,7 @@ async function generateShutterConcept() {
                 s.onerror = () => reject(new Error('Failed to load Puter SDK from js.puter.com'));
                 document.head.appendChild(s);
             });
-            if (PUTER_AUTH_TOKEN && PUTER_AUTH_TOKEN !== 'YOUR_PUTER_AUTH_TOKEN') {
+            if (PUTER_AUTH_TOKEN) {
                 puter.authToken = PUTER_AUTH_TOKEN;
             }
         } catch (loadErr) {
@@ -576,8 +633,9 @@ async function generateShutterConcept() {
     }
 
     // DEEPAI FALLBACK CONFIGURATION
+    // The key was removed from client code. Set it only via a server-side proxy (set DEEPAI_API_URL to your proxy).
     const DEEPAI_API_URL = 'https://api.deepai.org/api/image-editor';
-    const DEEPAI_API_KEY = '2f92e97e-775f-413d-b1db-000281af36ad';
+    const DEEPAI_API_KEY = '';
 
     // Client-side daily limit (not secure IP enforcement)
     const IMAGE_DAILY_LIMIT = 2;
@@ -586,9 +644,12 @@ async function generateShutterConcept() {
     function checkImageLimit() {
         const today = new Date().toISOString().slice(0, 10);
 
-        let usage = JSON.parse(
-            localStorage.getItem(IMAGE_LIMIT_KEY) || '{}'
-        );
+        let usage;
+        try {
+            usage = JSON.parse(store.get(IMAGE_LIMIT_KEY, '{}')) || {};
+        } catch (e) {
+            usage = {};
+        }
 
         if (usage.date !== today) {
             usage = { date: today, count: 0 };
@@ -603,7 +664,7 @@ async function generateShutterConcept() {
 
     function recordImageUsage(usage) {
         usage.count++;
-        localStorage.setItem(IMAGE_LIMIT_KEY, JSON.stringify(usage));
+        store.set(IMAGE_LIMIT_KEY, JSON.stringify(usage));
     }
 
     const notes = (document.getElementById('shutter-notes').value || '').trim();
@@ -648,6 +709,10 @@ async function generateShutterConcept() {
         } catch (puterError) {
 
             // FALLBACK: DEEPAI IMAGE EDITOR
+            if (!DEEPAI_API_KEY) {
+                throw new Error('Both image providers failed.');
+            }
+
             aiResultStatus.textContent = 'Trying DeepAI...';
 
             const formData = new FormData();
@@ -712,6 +777,7 @@ if (generateShutterButton) generateShutterButton.addEventListener('click', gener
 
         function updateSlider(x) {
             const rect = slider.getBoundingClientRect();
+            if (!rect.width) return;
             let pos = ((x - rect.left) / rect.width) * 100;
             pos = Math.max(0, Math.min(100, pos));
             after.style.clipPath = `inset(0 0 0 ${pos}%)`;
@@ -721,8 +787,8 @@ if (generateShutterButton) generateShutterButton.addEventListener('click', gener
         slider.addEventListener('mousedown', (e) => { isDragging = true; updateSlider(e.clientX); });
         document.addEventListener('mousemove', (e) => { if (!isDragging) return; updateSlider(e.clientX); });
         document.addEventListener('mouseup', () => { isDragging = false; });
-        slider.addEventListener('touchstart', (e) => { isDragging = true; updateSlider(e.touches[0].clientX); });
-        document.addEventListener('touchmove', (e) => { if (!isDragging) return; updateSlider(e.touches[0].clientX); });
+        slider.addEventListener('touchstart', (e) => { isDragging = true; if (e.touches[0]) updateSlider(e.touches[0].clientX); }, { passive: true });
+        document.addEventListener('touchmove', (e) => { if (!isDragging || !e.touches[0]) return; updateSlider(e.touches[0].clientX); }, { passive: true });
         document.addEventListener('touchend', () => { isDragging = false; });
     });
 })();
@@ -781,7 +847,8 @@ if (generateShutterButton) generateShutterButton.addEventListener('click', gener
             const installs = this.dataset.installs;
             const clients = this.dataset.clients;
             const data = districtData[name];
-            const isTa = (localStorage.getItem('supreme-lang') === 'ta');
+            if (!data) return;
+            const isTa = (store.get('supreme-lang') === 'ta');
 
             districts.forEach(d => d.classList.remove('active'));
             this.classList.add('active');
@@ -818,15 +885,18 @@ if (generateShutterButton) generateShutterButton.addEventListener('click', gener
 /* ── 25. COMPLETELY REBUILT TRANSLATION ENGINE ── */
 function translatePage(lang) {
     const isTa = (lang === 'ta');
-    localStorage.setItem('supreme-lang', lang);
+    store.set('supreme-lang', lang);
 
+    // Single-argument calls set that text unconditionally; two-argument calls pick by language.
     const setText = (selector, enText, taText) => {
         const el = document.querySelector(selector);
-        if (el) el.textContent = isTa ? taText : enText;
+        if (!el) return;
+        el.textContent = (taText === undefined) ? enText : (isTa ? taText : enText);
     };
     const setHtml = (selector, enHtml, taHtml) => {
         const el = document.querySelector(selector);
-        if (el) el.innerHTML = isTa ? taHtml : enHtml;
+        if (!el) return;
+        el.innerHTML = (taHtml === undefined) ? enHtml : (isTa ? taHtml : enHtml);
     };
 
     // 1. Navigation Brand & Links
@@ -1171,8 +1241,8 @@ function translatePage(lang) {
     }
 
     // 13. Interactive SVG Coverage Map Text Elements
-    setText('#map-branch-marker-lbl', 'கிளை');
-    setText('#map-hq-marker-lbl', 'தலைமையகம்');
+    setText('#map-branch-marker-lbl', 'Branch', 'கிளை');
+    setText('#map-hq-marker-lbl', 'HQ', 'தலைமையகம்');
     setText('#map-service-map-section .map-main-desc',
         'Click districts to see installation stats. Our HQ in Rajapalayam and branch in Madurai ensure rapid response across the state.',
         'இன்ஸ்டாலேஷன் புள்ளிவிவரங்களைக் காண வரைபடத்தில் மாவட்டங்களை கிளிக் செய்யவும். ராஜபாளையம் தலைமையகம் மற்றும் மதுரை கிளை விரைவான பதிலை உறுதி செய்கிறது.'
@@ -1219,7 +1289,7 @@ function translatePage(lang) {
         if (faqQs[1]) faqQs[1].textContent = 'கடலோரப் பகுதிகளுக்கு என்ன பொருட்களைப் பரிந்துரைக்கிறீர்கள்?';
         if (faqAs[1]) faqAs[1].textContent = 'கடலோர சூழல்களுக்கு, பவுடர்-கோட் பூச்சு கொண்ட ஹாட்-டிப் கால்வனேற்றப்பட்ட எஃகு அல்லது அதிகபட்ச உப்பு-காற்று அரிப்பு எதிர்ப்பிற்காக துருப்பிடிக்காத எஃகு (SS 316) ஆகியவற்றை நாங்கள் வலுவாக பரிந்துரைக்கிறோம்.';
         if (faqQs[2]) faqQs[2].textContent = 'ஏற்கனவே உள்ள எனது ஷட்டரில் மோட்டார் அமைப்பைப் பொருத்த முடியுமா?';
-        if (faqAs[2]) fontStyle = 'normal', faqAs[2].textContent = 'ஆம், பெரும்பாலான சந்தர்ப்பங்களில், தற்போதைய ஷட்டரின் கட்டமைப்பு மற்றும் டிரம் அசெம்பிளி நல்ல நிலையில் இருந்தால், நாங்கள் நேரடியாக ஒரு மோட்டார் மற்றும் கட்டுப்பாட்டு அமைப்பைப் பொருத்தலாம்.';
+        if (faqAs[2]) faqAs[2].textContent = 'ஆம், பெரும்பாலான சந்தர்ப்பங்களில், தற்போதைய ஷட்டரின் கட்டமைப்பு மற்றும் டிரம் அசெம்பிளி நல்ல நிலையில் இருந்தால், நாங்கள் நேரடியாக ஒரு மோட்டார் மற்றும் கட்டுப்பாட்டு அமைப்பைப் பொருத்தலாம்.';
         if (faqQs[3]) faqQs[3].textContent = '5 வருட உத்தரவாதம் எவற்றை உள்ளடக்கியது?';
         if (faqAs[3]) faqAs[3].textContent = 'உத்தரவாதமானது அனைத்து மெக்கானிக்கல் தோல்விகள், வெல்டிங் குறைபாடுகள், ஸ்பிரிங் சோர்வு மற்றும் சாதாரண செயல்பாட்டு பயன்பாட்டின் கீழ் மோட்டார் மின்னணு செயலிழப்புகளை உள்ளடக்கியது.';
         if (faqQs[4]) faqQs[4].textContent = 'உத்தரவாதக் காலத்திற்குப் பிறகு ஆண்டு பராமரிப்பு ஒப்பந்தங்களை வழங்குகிறீர்களா?';
@@ -1315,10 +1385,14 @@ function translatePage(lang) {
             cSelect.options[7].textContent = 'உறுதியாக தெரியவில்லை — ஆலோசனை தேவை';
         }
 
-        document.getElementsByName('name')[0].placeholder = 'உங்கள் பெயரை உள்ளிடவும்';
-        document.getElementsByName('size')[0].placeholder = 'எ.கா. 10அடி × 8அடி';
-        document.getElementsByName('location')[0].placeholder = 'எ.கா. ராஜபாளையம், சிவகasi…';
-        document.getElementsByName('details')[0].placeholder = 'உங்கள் பயன்பாட்டைப் பற்றி எங்களிடம் கூறுங்கள் — கடை, கிடங்கு, வீடு போன்றவை.';
+        const nameEl = document.getElementsByName('name')[0];
+        const sizeEl = document.getElementsByName('size')[0];
+        const locEl = document.getElementsByName('location')[0];
+        const detEl = document.getElementsByName('details')[0];
+        if (nameEl) nameEl.placeholder = 'உங்கள் பெயரை உள்ளிடவும்';
+        if (sizeEl) sizeEl.placeholder = 'எ.கா. 10அடி × 8அடி';
+        if (locEl) locEl.placeholder = 'எ.கா. ராஜபாளையம், சிவகasi…';
+        if (detEl) detEl.placeholder = 'உங்கள் பயன்பாட்டைப் பற்றி எங்களிடம் கூறுங்கள் — கடை, கிடங்கு, வீடு போன்றவை.';
         setHtml('#contact .form-submit', '<i class="fas fa-paper-plane"></i> விசாரணையை அனுப்பவும்');
 
         const contactRowLabels = document.querySelectorAll('.contact-row-label');
@@ -1357,10 +1431,14 @@ function translatePage(lang) {
             cSelect.options[7].textContent = 'Not Sure — Need Advice';
         }
 
-        document.getElementsByName('name')[0].placeholder = 'Enter your name';
-        document.getElementsByName('size')[0].placeholder = 'e.g. 10ft × 8ft';
-        document.getElementsByName('location')[0].placeholder = 'e.g. Rajapalayam, Sivakasi…';
-        document.getElementsByName('details')[0].placeholder = 'Tell us about your application — shop, warehouse, residence, etc.';
+        const nameEl = document.getElementsByName('name')[0];
+        const sizeEl = document.getElementsByName('size')[0];
+        const locEl = document.getElementsByName('location')[0];
+        const detEl = document.getElementsByName('details')[0];
+        if (nameEl) nameEl.placeholder = 'Enter your name';
+        if (sizeEl) sizeEl.placeholder = 'e.g. 10ft × 8ft';
+        if (locEl) locEl.placeholder = 'e.g. Rajapalayam, Sivakasi…';
+        if (detEl) detEl.placeholder = 'Tell us about your application — shop, warehouse, residence, etc.';
         setHtml('#contact .form-submit', '<i class="fas fa-paper-plane"></i> Send Inquiry');
 
         const contactRowLabels = document.querySelectorAll('.contact-row-label');
@@ -1587,7 +1665,7 @@ function switchLang(lang) {
 
 // Initialize saved translation state at compilation runtime lifecycle
 document.addEventListener('DOMContentLoaded', () => {
-    const savedLang = localStorage.getItem('supreme-lang') || 'en';
+    const savedLang = store.get('supreme-lang') || 'en';
     switchLang(savedLang);
 });
 
@@ -1596,10 +1674,10 @@ function showRecommendations(trigger, reason) {
     const container = document.getElementById('recs-container');
     const section = document.getElementById('smart-recs');
     const reasonEl = document.getElementById('recs-reason');
-    const isTa = (localStorage.getItem('supreme-lang') === 'ta');
+    const isTa = (store.get('supreme-lang') === 'ta');
 
     if (!container || !section) return;
-    reasonEl.textContent = reason;
+    if (reasonEl) reasonEl.textContent = reason;
 
     const recsPool = {
         motor: [
@@ -1656,10 +1734,10 @@ function showRecommendations(trigger, reason) {
 
 // Setup contextual hook intercepts inside the operational calculator runner module execution thread
 const originalCalcRun = calcRun;
-calcRun = function () {
+window.calcRun = function () {
     originalCalcRun();
     const op = document.getElementById('c-op').value;
-    const isTa = (localStorage.getItem('supreme-lang') === 'ta');
+    const isTa = (store.get('supreme-lang') === 'ta');
     if (op === 'motor') {
         setTimeout(() => {
             showRecommendations('motor', isTa ? 'நீங்கள் மோட்டார் ஷட்டரைத் தேர்ந்தெடுத்துள்ளதால்' : "Because you selected a motorized shutter system configuration build");
@@ -1671,7 +1749,7 @@ calcRun = function () {
 document.querySelectorAll('.map-district').forEach(district => {
     district.addEventListener('click', function () {
         const name = this.dataset.district;
-        const isTa = (localStorage.getItem('supreme-lang') === 'ta');
+        const isTa = (store.get('supreme-lang') === 'ta');
         if (name === 'madurai') {
             setTimeout(() => {
                 showRecommendations('madurai-clicked', isTa ? 'நீங்கள் மதுரையில் ஆர்வம் காட்டுவதால்' : "Since you're interested in Madurai network services metrics data points");
