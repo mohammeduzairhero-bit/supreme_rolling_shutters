@@ -708,3 +708,13 @@ html[lang="ta"] .nav-links a { text-transform: none; letter-spacing: .02em; font
 .nav-links a.nav-cta,
 .nav-links a.nav-cta.is-active { color: #17130a !important; }
 .nav-links a.nav-cta::after { display: none !important; }
+
+/* quantity support */
+.calc-form .form-row.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.res-cells .res-cell:last-child:nth-child(odd) { grid-column: span 2; }
+@media (max-width: 860px) {
+    .calc-form .form-row.three { grid-template-columns: 1fr 1fr; }
+    .calc-form .form-row.three .form-field:last-child { grid-column: span 2; }
+}
+.contact-form .form-row:has(#cf-qty) { grid-template-columns: 1fr 1fr 1fr; }
+@media (max-width: 700px) { .contact-form .form-row:has(#cf-qty) { grid-template-columns: 1fr; } }

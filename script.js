@@ -190,7 +190,8 @@
     /* Extra translations appended to the same dictionary */
     Object.assign(TA, {
         /* calculator */
-        "Enter your shutter type and size to get an instant cost estimate. Valid for Tamil Nadu, Puducherry & Kerala & karnataka & andhra.": "உடனடி செலவு மதிப்பீட்டைப் பெற உங்கள் ஷட்டர் வகை மற்றும் அளவை உள்ளிடவும். தமிழ்நாடு, புதுச்சேரி, கேரளா, கர்நாடகா மற்றும் ஆந்திராவிற்கு செல்லுபடியாகும்.",
+        "Enter your shutter type, size and number of shutters to get an instant cost estimate. Valid for Tamil Nadu, Puducherry & Kerala & karnataka & andhra.": "உடனடி செலவு மதிப்பீட்டைப் பெற உங்கள் ஷட்டர் வகை, அளவு மற்றும் ஷட்டர்களின் எண்ணிக்கையை உள்ளிடவும். தமிழ்நாடு, புதுச்சேரி, கேரளா, கர்நாடகா மற்றும் ஆந்திராவிற்கு செல்லுபடியாகும்.",
+        "No. of Shutters": "ஷட்டர்களின் எண்ணிக்கை",
         "Operation Type": "இயக்க முறை", "Material / Shutter Type": "பொருள் / ஷட்டர் வகை", "Width (Feet)": "அகலம் (அடி)", "Height (Feet)": "உயரம் (அடி)",
         "Select operation…": "இயக்க முறையைத் தேர்ந்தெடுக்கவும்…", "Manual (Push)": "கைமுறை புஷ் (Manual)", "Gear Operated": "கியர் மூலம் இயங்குவது", "Motor Operated (Automatic)": "மோட்டார் மூலம் இயங்குவது",
         "Select type…": "வகையைத் தேர்ந்தெடுக்கவும்…", "Add 18% GST to estimate": "மதிப்பீட்டில் 18% GST சேர்க்கவும்",
@@ -764,15 +765,17 @@
         var matEl = document.getElementById('c-mat');
         var wEl = document.getElementById('c-w');
         var hEl = document.getElementById('c-h');
+        var qtyEl = document.getElementById('c-qty');
         var gstEl = document.getElementById('c-gst');
         opEl.addEventListener('change', function () { calcPopulateMat(false); });
-        [matEl, wEl, hEl].forEach(function (el) { el.addEventListener('input', function () { autoCalc(); }); });
+        [matEl, wEl, hEl, qtyEl].forEach(function (el) { if (el) el.addEventListener('input', function () { autoCalc(); }); });
         gstEl.addEventListener('change', function () { autoCalc(true); });
-        [wEl, hEl].forEach(function (el) { el.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); calcRun(); } }); });
+        [wEl, hEl, qtyEl].forEach(function (el) { if (el) el.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); calcRun(); } }); });
         cp.addEventListener('click', function () {
+            var qtyTxt = document.getElementById('c-sqty') ? document.getElementById('c-sqty').textContent : '1';
             var txt = L(
-                'Supreme Rolling Shutters estimate: ₹' + (document.getElementById('c-total').textContent) + ' (' + document.getElementById('c-sw').textContent + ' × ' + document.getElementById('c-sh').textContent + ', ' + document.getElementById('c-smat').textContent + ', ' + document.getElementById('c-sop').textContent + '). Final price after free site visit. Call 98948 61777.',
-                'சுப்ரீம் ரோலிங் ஷட்டர்கள் மதிப்பீடு: ₹' + (document.getElementById('c-total').textContent) + ' (' + document.getElementById('c-sw').textContent + ' × ' + document.getElementById('c-sh').textContent + ', ' + document.getElementById('c-smat').textContent + ', ' + document.getElementById('c-sop').textContent + '). இறுதி விலை இலவச தள வருகைக்குப் பின். அழைக்க: 98948 61777.'
+                'Supreme Rolling Shutters estimate: ₹' + (document.getElementById('c-total').textContent) + ' (' + qtyTxt + ' × [' + document.getElementById('c-sw').textContent + ' × ' + document.getElementById('c-sh').textContent + '], ' + document.getElementById('c-smat').textContent + ', ' + document.getElementById('c-sop').textContent + '). Final price after free site visit. Call 98948 61777.',
+                'சுப்ரீம் ரோலிங் ஷட்டர்கள் மதிப்பீடு: ₹' + (document.getElementById('c-total').textContent) + ' (' + qtyTxt + ' × [' + document.getElementById('c-sw').textContent + ' × ' + document.getElementById('c-sh').textContent + '], ' + document.getElementById('c-smat').textContent + ', ' + document.getElementById('c-sop').textContent + '). இறுதி விலை இலவச தள வருகைக்குப் பின். அழைக்க: 98948 61777.'
             );
             var done = function () {
                 cp.innerHTML = '<i class="fas fa-check"></i> <span>' + L('Copied', 'நகலெடுக்கப்பட்டது') + '</span>';
@@ -798,10 +801,13 @@
         var hEl = document.getElementById('c-h');
         var err = document.getElementById('c-err');
         if (!opEl || !matSel || !wEl || !hEl || !err) return;
+        var qtyEl = document.getElementById('c-qty');
         var op = opEl.value;
         var rate = parseFloat(matSel.value);
         var w = parseFloat(wEl.value);
         var h = parseFloat(hEl.value);
+        var qtyRaw = qtyEl && qtyEl.value !== '' ? parseFloat(qtyEl.value) : 1;
+        var qty = Math.floor(qtyRaw);
         var ta = isTa();
 
         var msg = '';
@@ -809,13 +815,16 @@
         else if (!rate) msg = L('Please select a material / shutter type.', 'பொருள் / ஷட்டர் வகையைத் தேர்ந்தெடுக்கவும்.');
         else if (!(w > 0)) msg = L('Please enter a width between 1 and 120 ft.', '1 முதல் 120 அடி வரை அகலத்தை உள்ளிடவும்.');
         else if (!(h > 0)) msg = L('Please enter a height between 1 and 60 ft.', '1 முதல் 60 அடி வரை உயரத்தை உள்ளிடவும்.');
+        else if (!(qty >= 1)) msg = L('Please enter how many shutters (1–500).', 'எத்தனை ஷட்டர்கள் என்பதை உள்ளிடவும் (1–500).');
+        else if (qty > 500) msg = L('For more than 500 shutters please contact us directly.', '500-க்கு மேல் ஷட்டர்களுக்கு நேரடியாக எங்களைத் தொடர்பு கொள்ளவும்.');
         else if (w > 120) msg = L('Width above 120 ft needs a custom quote — please contact us.', '120 அடிக்கு மேல் அகலத்திற்கு தனிப்பயன் மேற்கோள் தேவை — எங்களைத் தொடர்பு கொள்ளவும்.');
         else if (h > 60) msg = L('Height above 60 ft needs a custom quote — please contact us.', '60 அடிக்கு மேல் உயரத்திற்கு தனிப்பயன் மேற்கோள் தேவை — எங்களைத் தொடர்பு கொள்ளவும்.');
         if (msg) { err.textContent = '⚠ ' + msg; err.classList.add('show'); return; }
         err.classList.remove('show');
 
         var area = w * h;
-        var base = Math.round(area * rate);
+        var unitBase = Math.round(area * rate);
+        var base = unitBase * qty;
         var gstEl = document.getElementById('c-gst');
         var gst = !!(gstEl && gstEl.checked);
         var gstAmt = Math.round(base * 0.18);
@@ -833,21 +842,27 @@
         document.getElementById('c-sh').textContent = h + L(' ft', ' அடி');
         document.getElementById('c-sop').textContent = opLabel;
         document.getElementById('c-smat').textContent = matLabel;
+        var qtyCell = document.getElementById('c-sqty');
+        if (qtyCell) qtyCell.textContent = qty + L(' shutters', ' ஷட்டர்கள்');
         var rateBox = document.getElementById('res-rate-box');
         if (rateBox) {
-            var rateHtml = '₹<span id="c-rate">' + inr(rate) + '</span>' + L('/sqft', '/ச.அடி') + ' &nbsp;·&nbsp; ' + L('Area:', 'பரப்பளவு:') + ' <strong id="c-sqft">' + area.toFixed(2) + L(' sqft', ' ச.அடி') + '</strong>';
-            if (ta) rateHtml = '₹<span id="c-rate">' + inr(rate) + '</span>/ச.அடி &nbsp;·&nbsp; பரப்பளவு: <strong id="c-sqft">' + area.toFixed(2) + ' ச.அடி</strong>';
+            var totalArea = (area * qty).toFixed(2);
+            var rateHtml = ta
+                ? '₹<span id="c-rate">' + inr(rate) + '</span>/ச.அடி &nbsp;·&nbsp; <strong id="c-sqft">' + area.toFixed(2) + ' ச.அடி</strong> × ' + qty + ' = ' + totalArea + ' ச.அடி'
+                : '₹<span id="c-rate">' + inr(rate) + '</span>/sqft &nbsp;·&nbsp; <strong id="c-sqft">' + area.toFixed(2) + ' sqft</strong> × ' + qty + ' = ' + totalArea + ' sqft';
             rateBox.innerHTML = rateHtml;
         }
 
         var bd = $('#c-res .res-breakdown');
-        if (bd) bd.innerHTML = L('Supply + install: ', 'பொருட்கள் + நிறுவல்: ') + '<b>₹' + inr(base) + '</b>' + (gst ? ' &nbsp;·&nbsp; GST 18%: <b>₹' + inr(gstAmt) + '</b>' : '');
+        if (bd) bd.innerHTML = L('Per shutter: ₹', 'ஒரு ஷட்டர்: ₹') + inr(unitBase) + ' × ' + qty + ' &nbsp;→&nbsp; ' + L('Supply + install: ', 'பொருட்கள் + நிறுவல்: ') + '<b>₹' + inr(base) + '</b>' + (gst ? ' &nbsp;·&nbsp; GST 18%: <b>₹' + inr(gstAmt) + '</b>' : '');
 
         var quoteMsg = '*Supreme Rolling Shutters — Price Enquiry*\n\n' +
             '*Type:* ' + matRaw + '\n' +
             '*Operation:* ' + OP_LABELS[op] + '\n' +
-            '*Size:* ' + w + 'ft × ' + h + 'ft (' + area.toFixed(2) + ' sqft)\n' +
+            '*Size:* ' + w + 'ft × ' + h + 'ft (' + area.toFixed(2) + ' sqft each)\n' +
+            '*Quantity:* ' + qty + ' shutter' + (qty > 1 ? 's' : '') + '\n' +
             '*Rate:* ₹' + inr(rate) + '/sqft' + (gst ? ' + 18% GST' : '') + '\n' +
+            '*Per shutter:* ₹' + inr(unitBase) + '\n' +
             '*Estimated Cost:* ₹' + inr(final) + (gst ? ' (incl. GST)' : '') + '\n\n' +
             'Please arrange a free site visit to confirm the final quote.';
         document.getElementById('c-wa').href = waUrl(quoteMsg);
@@ -956,11 +971,15 @@
         var status = document.getElementById('form-status');
         var submitBtn = form.querySelector('.form-submit');
         var ta = isTa();
+        var qtyField = form.elements.quantity;
+        var qty = qtyField ? Math.floor(parseFloat(qtyField.value || '1')) : 1;
+        if (!(qty >= 1)) qty = 1;
         var data = {
             name: (form.elements.name.value || '').trim(),
             phone: (form.elements.phone.value || '').trim(),
             shutter_type: form.elements.shutter_type.value,
             size: (form.elements.size.value || '').trim(),
+            quantity: qty,
             location: (form.elements.location.value || '').trim(),
             details: (form.elements.details.value || '').trim()
         };
@@ -982,6 +1001,7 @@
             '*Phone:* ' + data.phone + '\n' +
             '*Shutter Type:* ' + data.shutter_type + '\n' +
             '*Size:* ' + data.size + '\n' +
+            '*Quantity:* ' + data.quantity + ' shutter' + (data.quantity > 1 ? 's' : '') + '\n' +
             '*Location:* ' + data.location + '\n' +
             '*Details:* ' + (data.details || 'Not provided');
         var url = waUrl(message);
