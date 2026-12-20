@@ -1,0 +1,9 @@
+{
+  "name": "Supreme Rolling Shutters",
+  "short_name": "Supreme Shutters",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#090a0b",
+  "theme_color": "#090a0b",
+  "icons": [{"src": "favicon.svg", "sizes": "any", "type": "image/svg+xml"}]
+}
